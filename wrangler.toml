@@ -1,0 +1,37 @@
+name = "hlidac-drazeb"
+main = "src/worker.ts"
+compatibility_date = "2026-11-12"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+upload_source_maps = true
+
+# V noci jednou za hodinu (UTC), 1:05 až 6:05 pražského času v zimě.
+# Interval hodina a víc je podmínka pro 15 minut běhu naplánované úlohy.
+[triggers]
+crons = ["5 0-5 * * *"]
+
+[limits]
+cpu_ms = 300000
+
+[browser]
+binding = "BROWSER"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hlidac-drazeb"
+database_id = "0056dea7-3059-48ee-99a7-fc0d96024059"
+
+[observability]
+enabled = true
+
+[vars]
+HD_PAUSE_MIN_MS = "2500"
+HD_PAUSE_MAX_MS = "6000"
+HD_BACKFILL_PAGES = "8"
+HD_BACKFILL_DETAILS = "150"
+
+# Úložiště fotek a vyhlášek. Zapni R2 v dashboardu Cloudflare, vytvoř bucket
+# „hlidac-drazeb-files“ a odkomentuj:
+# [[r2_buckets]]
+# binding = "FILES"
+# bucket_name = "hlidac-drazeb-files"

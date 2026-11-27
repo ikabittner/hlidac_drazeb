@@ -6,8 +6,11 @@ prohlížeč bez okna (Playwright, Chromium) a obyčejné HTTP požadavky.
 ## Výsledek
 
 Oba zdroje jdou číst z datového centra bez blokace. Robot ani rychlostní omezení jsme nepotkali.
-Cloudflare samotný otestovaný není (chybí přístup k účtu), ale hlavní riziko varianty A,
-tedy že weby odmítnou adresy datových center, se nepotvrdilo.
+
+**Doplněno 27. 11. odpoledne: zkouška přímo z Cloudflare.** Worker s prohlížečem Browser Run
+načetl seznamy ÚZSVM a uložil 333 položek do D1. ÚZSVM tedy přístup z Cloudflare neodmítá.
+Na bezplatném tarifu ale Worker spadne na limitu procesoru (`exceededCpu`, 10 ms na spuštění).
+Varianta A funguje, potřebuje tarif Workers Paid (5 USD měsíčně).
 
 ## ÚZSVM (nabidkamajetku.gov.cz)
 

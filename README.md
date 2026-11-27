@@ -8,7 +8,7 @@ Zadání je v PRD (vault). Zjištění ze zkoušky sběru: [docs/M0-zkouska-sber
 
 | Milník | Stav |
 | --- | --- |
-| M0 Zkouška sběru | Hotovo z cloudu (ne z Cloudflare). Volba A/B čeká na rozhodnutí. |
+| M0 Zkouška sběru | Hotovo. Z Cloudflare se na ÚZSVM dostaneme; běh potřebuje tarif Workers Paid. |
 | M1 ÚZSVM (FR1, FR3, FR8, FR9, FR10) | Kód hotový a vyzkoušený proti webu. Chybí týden běhu bez zásahu a celý archiv. |
 | M2 Portál dražeb (FR2, FR4) | Ověřeno, jak číst seznam. Sběrač a vytěžení vyhlášek modelem zatím ne. FR4 má pravidlový základ. |
 | M3 Rozhodování (FR5, FR6, FR7, FR11) | Výpočet stropu a statistika trhu hotové v příkazové řádce. Ranní přehled a webová stránka zatím ne. |
@@ -53,6 +53,27 @@ Naplánování na vlastním počítači nebo serveru (varianta B), například c
 17 3 * * * cd /cesta/k/hlidac_drazeb && npm run cli -- collect >> data/collect.log 2>&1 && npm run cli -- backfill >> data/collect.log 2>&1
 ```
 
+## Cloudflare (varianta A)
+
+Worker `hlidac-drazeb` běží v noci jednou za hodinu (`src/worker.ts`, `wrangler.toml`). Každé spuštění má
+limit 15 minut, proto si práci dělí: denní seznamy, pak čekající detaily, pak archiv.
+Databáze je D1 `hlidac-drazeb`. Potřebuje tarif Workers Paid kvůli času procesoru.
+
+```bash
+npm run cf:schema
+npm run cf:deploy
+```
+
+Ruční běh a stav (klíč je v secretu `RUN_KEY`):
+
+```bash
+curl -X POST -H "x-run-key: $RUN_KEY" "https://hlidac-drazeb.<subdoména>.workers.dev/run?minutes=12"
+curl -H "x-run-key: $RUN_KEY" "https://hlidac-drazeb.<subdoména>.workers.dev/health"
+```
+
+Fotky a vyhlášky se ukládají do R2, které je potřeba v účtu zapnout (viz `wrangler.toml`).
+Bez R2 se ukládají jen odkazy.
+
 ## Struktura
 
 ```
@@ -63,9 +84,11 @@ src/
     valuation.ts   riziková třída a strop příhozu (FR6)
     market.ts      medián a dolní kvartil inzerátů, parametry hledání (FR5)
   sources/
-    browser.ts     prohlížeč bez okna a HTTP, úzká rozhraní kvůli Cloudflare
+    browser.ts     rozhraní prohlížeče a HTTP, společné pro Node i Cloudflare
+    browser-node.ts  lokální Chromium přes Playwright
     uzsvm/         seznam (prohlížeč), detail (HTML), denní běh a archiv
-  db/            schéma SQLite (kompatibilní s Cloudflare D1) a repozitář
+  db/            schéma SQLite, adaptéry node:sqlite a D1, repozitář
+  worker.ts      Cloudflare Worker: naplánovaný běh rozdělený podle času
   monitor.ts     záznam běhů a upozornění (FR10)
   cli.ts         příkazová řádka
 test/            testy; fixtures jsou anonymizované stránky ÚZSVM

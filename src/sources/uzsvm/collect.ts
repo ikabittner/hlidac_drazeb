@@ -1,5 +1,5 @@
 import type { Repo } from '../../db/repo.js';
-import type { FileStore } from '../../storage.js';
+import type { FileStore } from '../../files.js';
 import type { Extractor } from '../../core/extract.js';
 import { classify } from '../../core/classify.js';
 import { config } from '../../config.js';
@@ -18,7 +18,11 @@ export interface Deps {
   store: FileStore;
   extractor: Extractor;
   log?: (msg: string) => void;
+  /** Čas (ms od epochy), po kterém se nezačíná další stránka ani detail. Kvůli limitu Cloudflare. */
+  deadline?: number;
 }
+
+export const timeUp = (deps: Deps) => deps.deadline != null && Date.now() > deps.deadline;
 
 export interface RunStats {
   seen: number;
@@ -194,6 +198,7 @@ export async function cleanupEndedDocuments(repo: Repo, store: FileStore): Promi
 async function walkList(deps: Deps, listType: UzsvmListType, stats: RunStats, maxPages: number, stopWhenKnown: boolean, captureCount = false): Promise<number[]> {
   const ids: number[] = [];
   for (let page = 1; page <= maxPages; page++) {
+    if (page > 1 && timeUp(deps)) break;
     if (page > 1) await politePause();
     const res = await loadUzsvmListPage(deps.browser, listType, page);
     if (captureCount && page === 1) stats.webCount = res.categoryCount;
@@ -222,8 +227,16 @@ export async function runDaily(deps: Deps): Promise<RunStats> {
   await politePause();
   await walkList(deps, 'canceled', stats, 2, true);
 
-  const todo = await deps.repo.itemsNeedingDetail(SOURCE, config.dailyDetailLimit);
+  await runDetails(deps, stats, config.dailyDetailLimit, false);
+  await cleanupEndedDocuments(deps.repo, deps.store);
+  return stats;
+}
+
+/** Doplní detaily aut, které na ně čekají. Aktivní aukce stahují i soubory. */
+export async function runDetails(deps: Deps, stats: RunStats, limit: number, closedFirst: boolean): Promise<void> {
+  const todo = await deps.repo.itemsNeedingDetail(SOURCE, limit, closedFirst);
   for (const it of todo) {
+    if (timeUp(deps)) break;
     try {
       await politePause();
       const active = it.status === 'vyhlasena' || it.status === 'probiha';
@@ -234,8 +247,6 @@ export async function runDaily(deps: Deps): Promise<RunStats> {
       stats.errors.push(`detail ${it.source_item_id}: ${(e as Error).message}`);
     }
   }
-  await cleanupEndedDocuments(deps.repo, deps.store);
-  return stats;
 }
 
 /**
@@ -248,7 +259,7 @@ export async function runBackfill(deps: Deps, pages = config.backfillPagesPerRun
   let page = st.next_page;
   let total = st.total_pages;
   let listDone = Boolean(st.done);
-  for (let i = 0; i < pages && !listDone; i++, page++) {
+  for (let i = 0; i < pages && !listDone && !timeUp(deps); i++, page++) {
     if (i > 0) await politePause();
     const res = await loadUzsvmListPage(deps.browser, 'closed', page);
     total = res.pageCount;
@@ -260,19 +271,9 @@ export async function runBackfill(deps: Deps, pages = config.backfillPagesPerRun
     deps.log?.(`archiv ÚZSVM str. ${page}/${total}: ${res.auctions.length} položek`);
     if (page >= total || res.auctions.length === 0) listDone = true;
   }
-  await deps.repo.setBackfill(SOURCE, 'closed', listDone ? page : page, total, listDone);
+  await deps.repo.setBackfill(SOURCE, 'closed', page, total, listDone);
 
-  const todo = await deps.repo.itemsNeedingDetail(SOURCE, details, true);
-  for (const it of todo) {
-    try {
-      await politePause();
-      const r = await processDetail(deps, it.id, it.source_item_id, { downloadFiles: false });
-      stats.details++;
-      if (r.result) stats.results++;
-    } catch (e) {
-      stats.errors.push(`detail ${it.source_item_id}: ${(e as Error).message}`);
-    }
-  }
+  await runDetails(deps, stats, details, true);
   const remaining = (await deps.repo.itemsNeedingDetail(SOURCE, 1)).length;
   return { ...stats, done: listDone && remaining === 0, nextPage: page, totalPages: total };
 }

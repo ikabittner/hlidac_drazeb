@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio';
+import * as cheerio from 'cheerio/slim';
 import { normalizeSpace, parseCzDateTime, parseCzk, redactContacts } from '../../util/text.js';
 
 export const UZSVM_BASE = 'https://nabidkamajetku.gov.cz';

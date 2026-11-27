@@ -1,7 +1,4 @@
-import { appendFile, mkdir } from 'node:fs/promises';
-import { dirname } from 'node:path';
-import type { Db } from './db/db.js';
-import { config } from './config.js';
+import type { Db } from './db/types.js';
 
 export interface Alert {
   subject: string;
@@ -9,22 +6,16 @@ export interface Alert {
 }
 
 /**
- * Kanál pro upozornění. Zatím zápis do souboru a na výstup; volitelně
- * webhook (HD_ALERT_WEBHOOK), kam se posílá jen předmět a text, žádná data o autech.
- * E-mail doplníme, až bude rozhodnuto, kam ranní přehled posílat.
+ * Pošle upozornění na webhook (HD_ALERT_WEBHOOK), pokud je nastavený.
+ * Posílá se jen předmět a text, žádná data o autech. E-mail doplníme,
+ * až bude rozhodnuto, kam ranní přehled posílat.
  */
-export async function sendAlert(a: Alert): Promise<void> {
-  const line = `[${new Date().toISOString()}] ${a.subject}\n${a.body}\n`;
-  console.error(`UPOZORNĚNÍ: ${line}`);
-  const path = config.dbPath.replace(/[^/]+$/, 'alerts.log');
-  await mkdir(dirname(path), { recursive: true });
-  await appendFile(path, line + '\n');
-  const hook = process.env.HD_ALERT_WEBHOOK;
-  if (hook) {
-    await fetch(hook, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: `${a.subject}\n${a.body}` }) }).catch((e) =>
-      console.error('Webhook upozornění selhal:', e.message),
-    );
-  }
+export async function sendWebhookAlert(a: Alert, hook: string | undefined): Promise<void> {
+  console.error(`UPOZORNĚNÍ: ${a.subject}\n${a.body}`);
+  if (!hook) return;
+  await fetch(hook, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: `${a.subject}\n${a.body}` }) }).catch((e) =>
+    console.error('Webhook upozornění selhal:', (e as Error).message),
+  );
 }
 
 /**

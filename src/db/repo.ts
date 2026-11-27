@@ -1,4 +1,4 @@
-import type { Db, Param } from './db.js';
+import type { Db, Param } from './types.js';
 import type { VehicleFacts } from '../core/extract.js';
 import { nowIso } from '../util/text.js';
 

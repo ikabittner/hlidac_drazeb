@@ -2,11 +2,14 @@ import { parseArgs } from 'node:util';
 import { config } from './config.js';
 import { openSqlite, type Db } from './db/db.js';
 import { Repo } from './db/repo.js';
-import { launchPlaywright, fetchHttp } from './sources/browser.js';
+import { fetchHttp } from './sources/browser.js';
+import { launchPlaywright } from './sources/browser-node.js';
+import { appendFile, mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { localStore } from './storage.js';
 import { RulesExtractor } from './core/extract.js';
 import { runDaily, runBackfill, SOURCE as UZSVM } from './sources/uzsvm/collect.js';
-import { checkHealth, sendAlert } from './monitor.js';
+import { checkHealth, sendWebhookAlert, type Alert } from './monitor.js';
 import { computeCap, CARAUKCE_FEES, NO_FEES, type RiskClass } from './core/valuation.js';
 import { marketStats } from './core/market.js';
 import { fold } from './util/text.js';
@@ -30,6 +33,13 @@ async function withDb<T>(fn: (db: Db, repo: Repo) => Promise<T>): Promise<T> {
   } finally {
     await db.close();
   }
+}
+
+async function sendAlert(a: Alert): Promise<void> {
+  const path = config.dbPath.replace(/[^/]+$/, 'alerts.log');
+  await mkdir(dirname(path), { recursive: true });
+  await appendFile(path, `[${new Date().toISOString()}] ${a.subject}\n${a.body}\n\n`);
+  await sendWebhookAlert(a, process.env.HD_ALERT_WEBHOOK);
 }
 
 const log = (m: string) => console.log(`[${new Date().toLocaleTimeString('cs-CZ')}] ${m}`);

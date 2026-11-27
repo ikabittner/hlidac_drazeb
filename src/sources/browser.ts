@@ -21,10 +21,21 @@ export function politePause(): Promise<void> {
   return randomPause(config.pauseMinMs, config.pauseMaxMs);
 }
 
-export async function launchPlaywright(): Promise<PageBrowser> {
-  const { chromium } = await import('playwright');
-  const browser = await chromium.launch();
-  const context = await browser.newContext({ locale: 'cs-CZ', timezoneId: 'Europe/Prague' });
+/** Minimum z Playwright API, které potřebujeme. Splňuje ho Node Playwright i @cloudflare/playwright. */
+interface PwResponse { url(): string; json(): Promise<unknown> }
+interface PwPage {
+  on(event: 'response', fn: (r: PwResponse) => void): unknown;
+  goto(url: string, opts: { waitUntil: 'networkidle'; timeout: number }): Promise<unknown>;
+  close(): Promise<void>;
+}
+interface PwRoute { request(): { resourceType(): string }; abort(): Promise<void>; continue(): Promise<void> }
+export interface PwContext {
+  newPage(): Promise<PwPage>;
+  route(pattern: string, fn: (route: PwRoute) => unknown): Promise<void>;
+}
+
+/** Postaví PageBrowser nad kontextem Playwrightu (Node i Cloudflare). */
+export async function pageBrowserFromContext(context: PwContext, close: () => Promise<void>): Promise<PageBrowser> {
   // fotky a písma nepotřebujeme, šetří přenos i čas
   await context.route('**/*', (route) => {
     const t = route.request().resourceType();
@@ -46,9 +57,7 @@ export async function launchPlaywright(): Promise<PageBrowser> {
         await page.close();
       }
     },
-    async close() {
-      await browser.close();
-    },
+    close,
   };
 }
 

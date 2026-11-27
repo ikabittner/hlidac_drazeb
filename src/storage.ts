@@ -1,11 +1,9 @@
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-/** Úložiště souborů. Lokálně složka, v Cloudflare R2. */
-export interface FileStore {
-  put(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
-  delete(key: string): Promise<void>;
-}
+import type { FileStore } from './files.js';
+
+export type { FileStore } from './files.js';
 
 export function localStore(root: string): FileStore {
   return {
