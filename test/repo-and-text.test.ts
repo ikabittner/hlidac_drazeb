@@ -48,5 +48,8 @@ describe('text', () => {
     expect(s).toMatch(/WDF44760313097922/);
     expect(s).toMatch(/110 000 Kč/);
     expect(s).toMatch(/9127761\/0710/);
+    // VIN končící devíti číslicemi není telefon
+    expect(redactContacts('VIN: TMBJY46Y414244260')).toBe('VIN: TMBJY46Y414244260');
+    expect(redactContacts('tel. 321 744 153')).toBe('tel. [telefon]');
   });
 });

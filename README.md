@@ -11,7 +11,7 @@ Zadání je v PRD (vault). Zjištění ze zkoušky sběru: [docs/M0-zkouska-sber
 | M0 Zkouška sběru | Hotovo. Z Cloudflare se na ÚZSVM dostaneme; běh potřebuje tarif Workers Paid. |
 | M1 ÚZSVM (FR1, FR3, FR8, FR9, FR10) | Kód hotový a vyzkoušený proti webu. Chybí týden běhu bez zásahu a celý archiv. |
 | M2 Portál dražeb (FR2, FR4) | Ověřeno, jak číst seznam. Sběrač a vytěžení vyhlášek modelem zatím ne. FR4 má pravidlový základ. |
-| M3 Rozhodování (FR5, FR6, FR7, FR11) | Výpočet stropu a statistika trhu hotové v příkazové řádce. Ranní přehled a webová stránka zatím ne. |
+| M3 Rozhodování (FR5, FR6, FR7, FR11) | Webová stránka hotová: přehled sběru, seznam aut, detail se stavem, poznámkami, cenami z archivu a výpočtem stropu. Ranní přehled zatím ne. |
 
 ## Spuštění
 
@@ -53,6 +53,15 @@ Naplánování na vlastním počítači nebo serveru (varianta B), například c
 17 3 * * * cd /cesta/k/hlidac_drazeb && npm run cli -- collect >> data/collect.log 2>&1 && npm run cli -- backfill >> data/collect.log 2>&1
 ```
 
+## Webová stránka
+
+Přehled sběru, seznam aut a detail auta (FR11). Přístup jen s heslem ze secretu `UI_PASSWORD`;
+změna hesla odhlásí všechna zařízení. Lokálně nad SQLite:
+
+```bash
+UI_PASSWORD=heslo npm run ui
+```
+
 ## Cloudflare (varianta A)
 
 Worker `hlidac-drazeb` běží v noci jednou za hodinu (`src/worker.ts`, `wrangler.toml`). Každé spuštění má
@@ -89,6 +98,7 @@ src/
     uzsvm/         seznam (prohlížeč), detail (HTML), denní běh a archiv
   db/            schéma SQLite, adaptéry node:sqlite a D1, repozitář
   worker.ts      Cloudflare Worker: naplánovaný běh rozdělený podle času
+  ui/            webová stránka: přihlášení, JSON rozhraní, jedna HTML stránka
   monitor.ts     záznam běhů a upozornění (FR10)
   cli.ts         příkazová řádka
 test/            testy; fixtures jsou anonymizované stránky ÚZSVM

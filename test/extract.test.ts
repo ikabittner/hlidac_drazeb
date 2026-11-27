@@ -65,4 +65,14 @@ describe('vytěžení údajů', () => {
     const f = await ex.extract({ title: 'Škoda Fabia, 999 ccm, 55 kW', text: 'VIN: TMBJB6NJ0GZ050339' });
     expect(f.year?.quote).toMatch(/orientační/);
   });
+
+  it('údaje ve formátu technického průkazu', async () => {
+    const text = '- obchodní označení: FABIA COMBI\n- 5 dveřový, počet míst k sezení 5, barva šedá, řazení manual\n- VIN: TMBJY46Y414244260\n- max. výkon. 47/5400 kW/min\n- zdvih. objem: 1198 cm3\n- osvědčení o technické způsobilosti platné do: 14.03.2026';
+    const f = await ex.extract({ title: 'Osobní automobil Škoda Fabia Combi', text });
+    expect(f.power_kw?.value).toBe(47);
+    expect(f.stk_until?.value).toBe('14.03.2026');
+    expect(f.transmission?.value).toBe('manuální');
+    expect(f.vin?.value).toBe('TMBJY46Y414244260');
+    expect(f.displacement_cm3?.value).toBe(1198);
+  });
 });

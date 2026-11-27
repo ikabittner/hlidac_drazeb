@@ -13,6 +13,12 @@ crons = ["5 0-5 * * *"]
 [limits]
 cpu_ms = 300000
 
+# Stránka je v HTML souboru, který se přibalí jako text.
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
 [browser]
 binding = "BROWSER"
 

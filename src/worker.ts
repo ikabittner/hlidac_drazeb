@@ -16,6 +16,8 @@ import { RulesExtractor } from './core/extract.js';
 import { runDaily, runDetails, runBackfill, SOURCE as UZSVM, type Deps, type RunStats } from './sources/uzsvm/collect.js';
 import { checkHealth, sendWebhookAlert } from './monitor.js';
 import type { FileStore } from './files.js';
+import { handleUi } from './ui/handler.js';
+import appHtml from './ui/app.html';
 
 export interface Env {
   DB: D1Database;
@@ -23,6 +25,8 @@ export interface Env {
   FILES?: R2Bucket;
   /** Klíč pro ruční spuštění přes HTTP (wrangler secret). */
   RUN_KEY?: string;
+  /** Heslo do webové stránky (wrangler secret). */
+  UI_PASSWORD?: string;
   HD_ALERT_WEBHOOK?: string;
   [k: string]: unknown;
 }
@@ -125,21 +129,25 @@ export default {
 
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    const key = request.headers.get('x-run-key') ?? '';
-    if (!env.RUN_KEY || key !== env.RUN_KEY) return new Response('Hlídač dražeb', { status: 404 });
-    const db = d1Db(env.DB as never);
-    if (url.pathname === '/health') {
-      const runs = await db.all(`SELECT id, kind, started_at, finished_at, ok, items_seen, items_new, web_count FROM run ORDER BY id DESC LIMIT 10`);
-      const counts = await db.all(`SELECT kind, status, COUNT(*) AS n FROM item GROUP BY kind, status`);
-      const results = await db.all(`SELECT outcome, COUNT(*) AS n FROM result GROUP BY outcome`);
-      return Response.json({ runs, counts, results, alerts: await checkHealth(db, [UZSVM]) });
+    const key = request.headers.get('x-run-key');
+    // strojový přístup s klíčem: stav a ruční spuštění
+    if (key !== null) {
+      if (!env.RUN_KEY || key !== env.RUN_KEY) return new Response('Nenalezeno', { status: 404 });
+      const db = d1Db(env.DB as never);
+      if (url.pathname === '/health') {
+        const runs = await db.all(`SELECT id, kind, started_at, finished_at, ok, items_seen, items_new, web_count FROM run ORDER BY id DESC LIMIT 10`);
+        const counts = await db.all(`SELECT kind, status, COUNT(*) AS n FROM item GROUP BY kind, status`);
+        const results = await db.all(`SELECT outcome, COUNT(*) AS n FROM result GROUP BY outcome`);
+        return Response.json({ runs, counts, results, alerts: await checkHealth(db, [UZSVM]) });
+      }
+      if (url.pathname === '/run' && request.method === 'POST') {
+        // ruční spuštění; běží, dokud je klient připojený
+        const minutes = Math.min(14, Number(url.searchParams.get('minutes') ?? 12));
+        return Response.json(await runCycle(env, minutes * 60_000));
+      }
+      return new Response('Nenalezeno', { status: 404 });
     }
-    if (url.pathname === '/run' && request.method === 'POST') {
-      // ruční spuštění; běží, dokud je klient připojený
-      const minutes = Math.min(14, Number(url.searchParams.get('minutes') ?? 12));
-      const s = await runCycle(env, minutes * 60_000);
-      return Response.json(s);
-    }
-    return new Response('Nenalezeno', { status: 404 });
+    // webová stránka pro člověka
+    return handleUi(request, { db: () => d1Db(env.DB as never), password: env.UI_PASSWORD, appHtml });
   },
 } satisfies ExportedHandler<Env>;

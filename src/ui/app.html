@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Hlídač dražeb</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #fff; --text: #16191d; --muted: #5d6670; --line: #e3e6ea;
+  --accent: #1f5fbf; --accent-soft: #e7effb; --ok: #1d7a46; --ok-soft: #e3f4ea;
+  --warn: #9a5b00; --warn-soft: #fff2db; --bad: #b42318; --bad-soft: #fde8e6;
+  --radius: 10px; --shadow: 0 1px 2px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418; --panel: #1a1e24; --text: #e8ebef; --muted: #9aa3ad; --line: #2b313a;
+    --accent: #7aa7ff; --accent-soft: #1d2a40; --ok: #5cc98b; --ok-soft: #15301f;
+    --warn: #f0b552; --warn-soft: #3a2c12; --bad: #ff8a80; --bad-soft: #3d1a17; --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; gap: 4px; padding: 8px 16px; }
+nav { display: flex; overflow-x: auto; }
+nav a { white-space: nowrap; }
+.logout { border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; padding: 6px 4px; }
+@media (max-width: 520px) { .brand { display: none; } .hide-sm { display: none; } }
+.brand { font-weight: 650; margin-right: 12px; color: var(--text); }
+nav a { padding: 6px 10px; border-radius: 8px; color: var(--muted); }
+nav a.on { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+.spacer { flex: 1; }
+main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 22px; margin: 4px 0 12px; line-height: 1.25; }
+h2 { font-size: 16px; margin: 0 0 10px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
+.grid { display: grid; gap: 12px; }
+.tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 14px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.tile .v { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tile .l { color: var(--muted); font-size: 13px; }
+.two { grid-template-columns: 1fr; }
+@media (min-width: 860px) { .two { grid-template-columns: 1fr 1fr; } }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 550; font-size: 13px; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+.scroll { overflow-x: auto; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12.5px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); margin: 2px 4px 2px 0; white-space: nowrap; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.chip.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.chip.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.chip.acc { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.alert { border-radius: var(--radius); padding: 10px 14px; margin-bottom: 10px; background: var(--bad-soft); color: var(--bad); }
+.alert.ok { background: var(--ok-soft); color: var(--ok); }
+.alert b { display: block; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 2px; }
+.seg button { border: 0; background: none; color: var(--muted); padding: 6px 11px; border-radius: 7px; font: inherit; cursor: pointer; }
+.seg button.on { background: var(--accent-soft); color: var(--accent); }
+input, select, textarea, button.btn { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+input[type=search] { flex: 1; min-width: 180px; }
+textarea { width: 100%; min-height: 80px; resize: vertical; }
+button.btn { cursor: pointer; }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+@media (prefers-color-scheme: dark) { button.primary { color: #0d1117; } }
+.list { display: grid; gap: 8px; }
+.card { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 11px 14px; color: var(--text); }
+.card:hover { border-color: var(--accent); text-decoration: none; }
+.card .t { font-weight: 560; }
+.card .r { text-align: right; white-space: nowrap; }
+.card .price { font-weight: 650; font-variant-numeric: tabular-nums; }
+.photos { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; }
+.photos img { height: 170px; border-radius: 8px; border: 1px solid var(--line); background: var(--line); flex: none; }
+.kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 16px; }
+.kv .l { color: var(--muted); font-size: 13px; }
+.kv .v { font-weight: 560; font-variant-numeric: tabular-nums; }
+details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.quote { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding-left: 8px; margin: 4px 0; }
+.pre { white-space: pre-wrap; }
+.states { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.states button { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 999px; padding: 5px 12px; font: inherit; cursor: pointer; }
+.states button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.progress { height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 6px 0; }
+.progress > div { height: 100%; background: var(--accent); }
+.empty { color: var(--muted); padding: 18px 0; text-align: center; }
+.cap { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+.row label { display: grid; gap: 3px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <a class="brand" href="#/">Hlídač dražeb</a>
+  <nav id="nav">
+    <a href="#/" data-r="overview">Přehled</a>
+    <a href="#/auta" data-r="list">Auta</a>
+    <a href="#/auta?scope=watched" data-r="watched">Sledované</a>
+  </nav>
+  <span class="spacer"></span>
+  <form method="post" action="/logout"><button class="logout" type="submit">Odhlásit</button></form>
+</div></header>
+<main id="app"><div class="empty">Načítám…</div></main>
+<script>
+(() => {
+  const app = document.getElementById('app');
+
+  // ---------- pomocné ----------
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const nf = new Intl.NumberFormat('cs-CZ');
+  const czk = (n) => (n == null ? '–' : nf.format(n) + ' Kč');
+  const num = (n, unit = '') => (n == null ? '–' : nf.format(n) + unit);
+  const dtf = new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const df = new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', day: 'numeric', month: 'numeric', year: 'numeric' });
+  const dt = (s) => (s ? dtf.format(new Date(s)) : '–');
+  const d = (s) => (s ? df.format(new Date(s)) : '–');
+  const rel = (s) => {
+    if (!s) return '';
+    const diff = (new Date(s) - Date.now()) / 36e5;
+    const a = Math.abs(diff);
+    const txt = a < 1 ? Math.round(a * 60) + ' min' : a < 48 ? Math.round(a) + ' h' : Math.round(a / 24) + ' dní';
+    return diff >= 0 ? 'za ' + txt : 'před ' + txt;
+  };
+  const api = async (path, opts) => {
+    const r = await fetch('/api' + path, opts);
+    if (r.status === 401) { location.reload(); throw new Error('odhlášeno'); }
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    return j;
+  };
+  const post = (path, body) => api(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+  const STATUS = { vyhlasena: ['Vyhlášená', 'acc'], probiha: ['Probíhá', 'ok'], ukoncena: ['Ukončená', ''], zrusena: ['Zrušená', 'warn'], neznamy: ['Neznámý stav', 'warn'] };
+  const OUTCOME = { prodano: ['Prodáno', 'ok'], neprodano: ['Neprodáno', ''], zruseno: ['Zrušeno', 'warn'], zmareno: ['Zmařeno', 'bad'], vysledek_jinde: ['Výsledek jinde', 'warn'] };
+  const KIND = { osobni: 'Osobní', uzitkove: 'Užitkové', jine_vozidlo: 'Jiné vozidlo', ostatni: 'Ostatní' };
+  const RUNKIND = { daily: 'Denní sběr', details: 'Detaily', backfill: 'Archiv' };
+  const USTATE = { sledovat: 'Sledovat', prohlidka: 'Prohlídka', drazit: 'Dražit', vynechat: 'Vynechat', koupeno: 'Koupeno' };
+  const FIELDS = { make: 'Značka', model: 'Model', year: 'Rok', first_registration: 'První registrace', mileage_km: 'Nájezd', fuel: 'Palivo', transmission: 'Převodovka', engine: 'Motor', power_kw: 'Výkon', displacement_cm3: 'Objem', stk_until: 'STK', drivable: 'Pojízdné', keys: 'Klíče', documents: 'Doklady', vin: 'VIN', defects: 'Popsané vady' };
+  const chip = (pair) => (pair ? `<span class="chip ${pair[1]}">${esc(pair[0])}</span>` : '');
+  const fmtField = (k, v) => k === 'mileage_km' ? num(v, ' km') : k === 'power_kw' ? num(v, ' kW') : k === 'displacement_cm3' ? num(v, ' cm³') : esc(v);
+
+  function carChips(r) {
+    const out = [];
+    if (r.year) out.push(`<span class="chip">${esc(r.year)}</span>`);
+    if (r.mileage_km != null) out.push(`<span class="chip">${num(r.mileage_km, ' km')}</span>`);
+    if (r.fuel) out.push(`<span class="chip">${esc(r.fuel)}</span>`);
+    if (r.power_kw) out.push(`<span class="chip">${esc(r.power_kw)} kW</span>`);
+    if (r.drivable === 'ne') out.push('<span class="chip bad">nepojízdné</span>');
+    if (r.stk_until === 'neplatná') out.push('<span class="chip warn">bez STK</span>');
+    if (r.is_bulk) out.push('<span class="chip warn">hromadná</span>');
+    if (r.kind === 'uzitkove') out.push('<span class="chip">užitkové</span>');
+    return out.join('');
+  }
+
+  // ---------- přehled ----------
+  async function viewOverview() {
+    const o = await api('/overview');
+    const t = o.totals || {};
+    const sold = (o.results.find((r) => r.outcome === 'prodano') || {}).n || 0;
+    const alerts = o.alerts.length
+      ? o.alerts.map((a) => `<div class="alert"><b>${esc(a.subject)}</b>${esc(a.body)}</div>`).join('')
+      : '<div class="alert ok"><b>Sběr v pořádku</b>Poslední běh proběhl bez chyb.</div>';
+    const bf = o.backfill[0];
+    const bfDone = bf ? (bf.done ? bf.total_pages : bf.next_page - 1) : 0;
+    const bfPct = bf && bf.total_pages ? Math.round((bfDone / bf.total_pages) * 100) : 0;
+    const byKind = {};
+    for (const c of o.counts) {
+      const k = (byKind[c.kind] ||= { active: 0, ended: 0, detail: 0, total: 0 });
+      k.total += c.n; k.detail += c.with_detail || 0;
+      if (c.status === 'vyhlasena' || c.status === 'probiha') k.active += c.n; else k.ended += c.n;
+    }
+    app.innerHTML = `
+      <h1>Přehled</h1>
+      ${alerts}
+      <div class="grid tiles">
+        <div class="tile"><div class="v">${num(t.active)}</div><div class="l">aut v běžících aukcích</div></div>
+        <div class="tile"><div class="v">${num(t.watched)}</div><div class="l">sledovaných</div></div>
+        <div class="tile"><div class="v">${num(sold)}</div><div class="l">prodaných aut s cenou</div></div>
+        <div class="tile"><div class="v">${num(t.waiting)}</div><div class="l">aut čeká na detail</div></div>
+      </div>
+      <div class="grid two">
+        <section class="panel">
+          <h2>Končí nejdřív</h2>
+          ${o.upcoming.length ? `<div class="list">${o.upcoming.map((r) => `
+            <a class="card" href="#/auto/${r.id}">
+              <div><div class="t">${esc(r.title)}</div><div>${carChips(r)}${r.user_state ? chip([USTATE[r.user_state], 'acc']) : ''}</div></div>
+              <div class="r"><div class="price">${czk(r.min_bid)}</div><div class="small muted">${rel(r.end_at)}</div></div>
+            </a>`).join('')}</div>` : '<div class="empty">Žádná běžící aukce.</div>'}
+        </section>
+        <section class="panel">
+          <h2>Databáze</h2>
+          <div class="scroll"><table>
+            <tr><th>Druh</th><th class="num">Běžící</th><th class="num">Ukončené</th><th class="num">S detailem</th></tr>
+            ${Object.entries(byKind).map(([k, v]) => `<tr><td>${esc(KIND[k] || k)}</td><td class="num">${num(v.active)}</td><td class="num">${num(v.ended)}</td><td class="num">${num(v.detail)}</td></tr>`).join('')}
+          </table></div>
+          <h2 style="margin-top:16px">Archiv ÚZSVM</h2>
+          ${bf ? `<div class="progress"><div style="width:${bfPct}%"></div></div>
+            <div class="small muted">${bf.done ? 'Seznam archivu je celý projitý.' : `Stránka ${num(bfDone)} z ${num(bf.total_pages)} (${bfPct} %).`} Výsledky: ${o.results.map((r) => `${esc((OUTCOME[r.outcome] || [r.outcome])[0])} ${num(r.n)}`).join(', ') || 'zatím žádné'}.</div>`
+            : '<div class="muted small">Doplňování archivu ještě nezačalo.</div>'}
+        </section>
+      </div>
+      <section class="panel">
+        <h2>Běhy sběru</h2>
+        <div class="scroll"><table>
+          <tr><th>Začátek</th><th>Druh</th><th>Stav</th><th class="num">Položek</th><th class="num">Nových</th><th class="num">Změn</th><th class="num">Web uvádí</th><th>Délka</th><th>Chyby</th></tr>
+          ${o.runs.map((r) => {
+            const errs = JSON.parse(r.errors || '[]');
+            const state = r.ok === 1 ? ['OK', 'ok'] : r.ok === 0 ? ['Chyba', 'bad'] : r.finished_at ? ['?', 'warn'] : ['Běží nebo spadl', 'warn'];
+            const dur = r.finished_at ? Math.round((new Date(r.finished_at) - new Date(r.started_at)) / 1000) : null;
+            return `<tr><td>${dt(r.started_at)}</td><td>${esc(RUNKIND[r.kind] || r.kind)}</td><td>${chip(state)}</td>
+              <td class="num">${num(r.items_seen)}</td><td class="num">${num(r.items_new)}</td><td class="num">${num(r.items_changed)}</td>
+              <td class="num">${num(r.web_count)}</td><td>${dur == null ? '–' : dur >= 60 ? Math.round(dur / 60) + ' min' : dur + ' s'}</td>
+              <td>${errs.length ? `<details><summary>${errs.length}</summary>${errs.map((e) => `<div class="quote">${esc(e).slice(0, 600)}</div>`).join('')}</details>` : '<span class="muted">0</span>'}</td></tr>`;
+          }).join('') || '<tr><td colspan="9" class="empty">Zatím žádný běh.</td></tr>'}
+        </table></div>
+        <div class="small muted" style="margin-top:8px">„Běží nebo spadl“ znamená, že běh nezapsal konec. Na Cloudflare to bývá překročený limit procesoru.</div>
+      </section>`;
+  }
+
+  // ---------- seznam ----------
+  const listState = { scope: 'active', kind: 'cars', q: '' };
+  async function viewList(params) {
+    if (params.get('scope')) listState.scope = params.get('scope');
+    const segs = [['active', 'Běžící'], ['ended', 'Ukončené'], ['watched', 'Sledované'], ['all', 'Vše']];
+    app.innerHTML = `
+      <h1>${listState.scope === 'watched' ? 'Sledovaná auta' : 'Auta'}</h1>
+      <div class="toolbar">
+        <div class="seg" id="seg">${segs.map(([k, l]) => `<button data-k="${k}" class="${listState.scope === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <select id="kind"><option value="cars">Osobní a užitková</option><option value="osobni">Jen osobní</option><option value="uzitkove">Jen užitková</option><option value="jine_vozidlo">Jiná vozidla</option><option value="ostatni">Ostatní</option><option value="all">Všechno</option></select>
+        <input type="search" id="q" placeholder="Hledat značku, model, okres…" value="${esc(listState.q)}">
+      </div>
+      <div id="res"><div class="empty">Načítám…</div></div>`;
+    document.getElementById('kind').value = listState.kind;
+    const load = async () => {
+      const p = new URLSearchParams({ scope: listState.scope, kind: listState.kind, q: listState.q });
+      const { total, items } = await api('/items?' + p);
+      const res = document.getElementById('res');
+      if (!res) return;
+      res.innerHTML = `<div class="small muted" style="margin-bottom:8px">${num(total)} položek${total > items.length ? `, zobrazeno ${items.length}` : ''}</div>
+        <div class="list">${items.map((r) => {
+          const ended = r.status === 'ukoncena' || r.status === 'zrusena';
+          const price = r.final_price != null ? czk(r.final_price) : czk(r.min_bid);
+          const sub = ended ? (r.outcome ? chip(OUTCOME[r.outcome]) : '<span class="small muted">bez výsledku</span>') : `<span class="small muted">${rel(r.end_at)}</span>`;
+          return `<a class="card" href="#/auto/${r.id}">
+            <div><div class="t">${esc(r.title)}</div><div>${chip(STATUS[r.status])}${carChips(r)}${r.user_state ? chip([USTATE[r.user_state], 'acc']) : ''}${r.district ? `<span class="chip">${esc(r.district)}</span>` : ''}</div></div>
+            <div class="r"><div class="price">${price}</div><div class="small muted">${r.final_price != null ? 'konečná cena' : 'nejnižší podání'}</div><div>${sub}</div></div>
+          </a>`;
+        }).join('') || '<div class="empty">Nic tu není.</div>'}</div>`;
+    };
+    document.getElementById('seg').onclick = (e) => {
+      const k = e.target.dataset.k; if (!k) return;
+      listState.scope = k; history.replaceState(null, '', '#/auta?scope=' + k); viewList(new URLSearchParams());
+    };
+    document.getElementById('kind').onchange = (e) => { listState.kind = e.target.value; load(); };
+    let timer;
+    document.getElementById('q').oninput = (e) => { clearTimeout(timer); timer = setTimeout(() => { listState.q = e.target.value; load(); }, 250); };
+    await load();
+  }
+
+  // ---------- detail ----------
+  async function viewDetail(id) {
+    const x = await api('/items/' + id);
+    const it = x.item, v = x.vehicle || {}, ev = v.evidence || {};
+    const photos = x.documents.filter((dd) => dd.type === 'photo');
+    const docs = x.documents.filter((dd) => dd.type !== 'photo');
+    const res = x.result;
+    const soldPrices = x.similar.filter((s) => s.outcome === 'prodano' && s.final_price).map((s) => s.final_price).sort((a, b) => a - b);
+    const med = soldPrices.length ? soldPrices[Math.floor((soldPrices.length - 1) / 2)] : null;
+    const lastVal = x.valuations[0] ? JSON.parse(x.valuations[0].breakdown) : null;
+    const lastCmp = x.comparisons[0];
+
+    app.innerHTML = `
+      <div class="small"><a href="#/auta">← Auta</a></div>
+      <h1>${esc(it.title)}</h1>
+      <div style="margin-bottom:12px">${chip(STATUS[it.status])}${chip([KIND[it.kind] || it.kind, ''])}${it.is_bulk ? chip(['hromadná položka', 'warn']) : ''}
+        <a class="small" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">Otevřít na webu zdroje ↗</a></div>
+      ${photos.length ? `<div class="photos">${photos.map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(p.url)}" alt="${esc(p.name)}"></a>`).join('')}</div>` : ''}
+      ${res ? `<div class="panel"><h2>Výsledek</h2><div class="kv">
+          <div><div class="l">Výsledek</div><div class="v">${chip(OUTCOME[res.outcome])}</div></div>
+          <div><div class="l">${res.outcome === 'zmareno' ? 'Nejvyšší příhoz' : 'Konečná cena'}</div><div class="v">${czk(res.final_price)}</div></div>
+          <div><div class="l">Příhozů</div><div class="v">${num(res.bids)}</div></div>
+          <div><div class="l">Účastníků</div><div class="v">${num(res.participants)}</div></div>
+        </div>${res.note ? `<div class="quote">${esc(res.note)}</div>` : ''}</div>` : ''}
+      <div class="panel"><div class="kv">
+        <div><div class="l">Nejnižší podání</div><div class="v">${czk(it.min_bid)}</div></div>
+        <div><div class="l">Odhadní cena</div><div class="v">${czk(it.estimate)}</div></div>
+        <div><div class="l">Kauce / jistota</div><div class="v">${czk(it.deposit)}</div></div>
+        <div><div class="l">Minimální příhoz</div><div class="v">${czk(it.min_increment)}</div></div>
+        <div><div class="l">Začátek</div><div class="v">${dt(it.start_at)}</div></div>
+        <div><div class="l">Konec</div><div class="v">${dt(it.end_at)} <span class="small muted">${rel(it.end_at)}</span></div></div>
+        <div><div class="l">Okres</div><div class="v">${esc(it.district || '–')}</div></div>
+        <div><div class="l">Prodává</div><div class="v">${esc(it.organization || '–')}</div></div>
+      </div></div>
+
+      <div class="grid two">
+        <section class="panel">
+          <h2>Údaje o autě</h2>
+          ${x.vehicle ? `<table>${Object.entries(FIELDS).map(([k, label]) => {
+              const e = ev[k];
+              const val = v[k] != null && v[k] !== '' ? (k === 'defects' ? `<div class="small">${esc(v[k]).replace(/ \| /g, '<br>')}</div>` : fmtField(k, v[k])) : '<span class="muted">neuvedeno</span>';
+              return `<tr><th style="width:38%">${label}</th><td>${val}${e && k !== 'defects' ? `<details><summary>zdroj</summary><div class="quote">${esc(e.quote)}</div></details>` : ''}</td></tr>`;
+            }).join('')}</table>
+            <div class="small muted" style="margin-top:6px">Vytěženo: ${esc(v.extractor)}, ${dt(v.extracted_at)}. U každé hodnoty je věta ze zdroje.</div>`
+            : `<div class="muted">${it.is_bulk ? 'Hromadná položka, údaje o jednotlivých autech se nevytěžují.' : it.detail_fetched_at ? 'Bez údajů.' : 'Detail zatím nebyl stažený.'}</div>`}
+          <div class="small muted" style="margin-top:6px">Zařazení: ${esc(it.kind_reason || '–')}</div>
+        </section>
+
+        <section class="panel">
+          <h2>Tvůj stav</h2>
+          <div class="states" id="states">${Object.entries(USTATE).map(([k, l]) => `<button data-k="${k}" class="${it.user_state === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+          <textarea id="notes" placeholder="Poznámky k autu…">${esc(it.user_notes || '')}</textarea>
+          <div class="row" style="margin-top:8px"><button class="btn primary" id="saveState">Uložit</button><span id="saved" class="small muted"></span></div>
+        </section>
+      </div>
+
+      <div class="grid two">
+        <section class="panel">
+          <h2>Ceny podobných aut z archivu</h2>
+          ${x.similar.length ? `<div class="small muted" style="margin-bottom:6px">${esc(v.make)} ${esc(v.model)}${v.year ? `, rok ${v.year - 2}–${v.year + 2}` : ''}. Prodaných ${soldPrices.length}${med ? `, medián ${czk(med)}` : ''}. Pozor: dražební ceny, ne tržní.</div>
+            <div class="scroll"><table><tr><th class="hide-sm">Auto</th><th>Rok</th><th class="num">Nájezd</th><th class="num">Cena</th><th>Kdy</th></tr>
+            ${x.similar.map((s) => `<tr><td class="small hide-sm"><a href="#/auto/${s.id}">${esc(String(s.title).slice(0, 40))}</a></td><td><a href="#/auto/${s.id}">${esc(s.year || '–')}</a></td><td class="num">${num(s.mileage_km, ' km')}</td><td class="num">${czk(s.final_price)}${s.outcome === 'zmareno' ? ' <span class="chip bad">zmařeno</span>' : ''}</td><td>${d(s.end_at)}</td></tr>`).join('')}
+            </table></div>` : '<div class="muted">V archivu zatím nic podobného.</div>'}
+        </section>
+
+        <section class="panel">
+          <h2>Strop příhozu</h2>
+          ${x.search ? `<div class="small muted" style="margin-bottom:8px">Hledej na inzerci: ${esc([x.search.make, x.search.model].filter(Boolean).join(' '))}${x.search.yearFrom ? `, rok ${x.search.yearFrom}–${x.search.yearTo}` : ''}${x.search.kmFrom != null ? `, ${num(x.search.kmFrom)}–${num(x.search.kmTo)} km` : ''}${x.search.fuel ? `, ${esc(x.search.fuel)}` : ''}${x.search.transmission ? `, ${esc(x.search.transmission)}` : ''}.</div>` : ''}
+          <label class="small muted">Ceny srovnatelných inzerátů (každá na řádek nebo oddělené čárkou)</label>
+          <textarea id="prices" placeholder="189000&#10;205000&#10;199000">${lastCmp ? esc(JSON.parse(lastCmp.prices).join('\n')) : ''}</textarea>
+          <div class="row" style="margin-top:8px">
+            <label>Riziková třída<select id="risk"><option>A</option><option>B</option><option>C</option></select></label>
+            <label>Poplatky zdroje<select id="fees"><option value="none">žádné</option><option value="caraukce">caraukce.cz</option></select></label>
+            <label>Marže (Kč)<input id="margin" type="number" step="1000" value="${x.params.margin}" style="width:110px"></label>
+            <button class="btn primary" id="calc">Spočítat</button>
+          </div>
+          <div class="small muted" style="margin-top:6px">Návrh třídy ${esc(x.risk.riskClass)}: ${esc(x.risk.reasons.join(', '))}.</div>
+          <div id="capOut" style="margin-top:10px"></div>
+        </section>
+      </div>
+
+      ${it.description ? `<section class="panel"><h2>Popis ze zdroje</h2><div class="pre small">${esc(it.description)}</div></section>` : ''}
+
+      <div class="grid two">
+        <section class="panel"><h2>Dokumenty</h2>
+          ${docs.length ? docs.map((dd) => `<div><a href="${esc(dd.url)}" target="_blank" rel="noopener noreferrer">${esc(dd.name || dd.type)}</a> <span class="chip">${esc(dd.type)}</span></div>`).join('') : '<div class="muted">Žádné.</div>'}
+        </section>
+        <section class="panel"><h2>Historie změn</h2>
+          ${x.changes.length ? `<table>${x.changes.map((c) => `<tr><td class="small">${dt(c.observed_at)}</td><td>${esc(c.field)}</td><td class="small">${esc(c.old_value)} → ${esc(c.new_value)}</td></tr>`).join('')}</table>` : '<div class="muted">Beze změn od prvního uložení.</div>'}
+          <div class="small muted" style="margin-top:6px">Poprvé viděno ${dt(it.first_seen_at)}, naposledy ${dt(it.last_seen_at)}.</div>
+        </section>
+      </div>
+
+      ${x.bids.length ? `<section class="panel"><details><summary>Příhozy (${x.bids.length})</summary><table>
+        <tr><th>Účastník</th><th class="num">Částka</th><th>Čas</th></tr>
+        ${x.bids.map((b) => `<tr><td class="small muted">${esc(b.participant)}</td><td class="num">${czk(b.amount)}</td><td>${dt(b.at)}</td></tr>`).join('')}
+      </table></details></section>` : ''}`;
+
+    document.getElementById('risk').value = x.risk.riskClass;
+    let state = it.user_state;
+    document.getElementById('states').onclick = (e) => {
+      const k = e.target.dataset.k; if (!k) return;
+      state = state === k ? null : k;
+      for (const b of document.querySelectorAll('#states button')) b.classList.toggle('on', b.dataset.k === state);
+    };
+    document.getElementById('saveState').onclick = async () => {
+      await post(`/items/${id}/state`, { user_state: state, user_notes: document.getElementById('notes').value });
+      document.getElementById('saved').textContent = 'Uloženo ' + new Date().toLocaleTimeString('cs-CZ');
+    };
+    const showCap = (r) => {
+      const out = document.getElementById('capOut');
+      if (r.error) { out.innerHTML = `<div class="alert">${esc(r.error)}</div>`; return; }
+      const c = r.cap, b = c.breakdown, s = r.stats;
+      out.innerHTML = `
+        <div class="cap">${c.cap == null ? 'Bez stropu' : czk(c.cap)}</div>
+        ${c.warning ? `<div class="alert">${esc(c.warning)}</div>` : ''}
+        ${s.warning ? `<div class="alert">${esc(s.warning)}</div>` : ''}
+        <table class="small">
+          <tr><td>Inzerátů / medián / dolní kvartil</td><td class="num">${s.n} / ${czk(s.median)} / ${czk(s.q1)}</td></tr>
+          <tr><td>Po slevě na vyjednávání ${Math.round(b.negotiationDiscount * 100)} %</td><td class="num">${czk(b.target)}</td></tr>
+          ${Object.entries(b.costs).map(([k, val]) => `<tr><td class="muted">− ${esc(k.replace(/_/g, ' '))}</td><td class="num">${czk(val)}</td></tr>`).join('')}
+          <tr><td class="muted">− rezerva třídy ${esc(c.riskClass)}</td><td class="num">${czk(b.reserve)}</td></tr>
+          <tr><td class="muted">− marže</td><td class="num">${czk(b.margin)}</td></tr>
+          <tr><td class="muted">− poplatky zdroje</td><td class="num">${czk(b.fees)}</td></tr>
+        </table>`;
+    };
+    if (lastVal) showCap({ cap: lastVal, stats: lastVal.stats });
+    document.getElementById('calc').onclick = async () => {
+      const prices = document.getElementById('prices').value.split(/[\s,;]+/).map((p) => Number(p.replace(/\D/g, ''))).filter((p) => p > 0);
+      showCap(await post(`/items/${id}/valuation`, {
+        prices, riskClass: document.getElementById('risk').value, fees: document.getElementById('fees').value,
+        margin: Number(document.getElementById('margin').value),
+      }));
+    };
+  }
+
+  // ---------- směrování ----------
+  async function route() {
+    const [path, query] = location.hash.replace(/^#/, '').split('?');
+    const params = new URLSearchParams(query || '');
+    let m;
+    const r = path === '/auta' ? (params.get('scope') === 'watched' ? 'watched' : 'list') : path.startsWith('/auto/') ? 'detail' : 'overview';
+    for (const a of document.querySelectorAll('#nav a')) a.classList.toggle('on', a.dataset.r === r);
+    try {
+      if ((m = path.match(/^\/auto\/(\d+)$/))) await viewDetail(m[1]);
+      else if (path === '/auta') await viewList(params);
+      else await viewOverview();
+      window.scrollTo(0, 0);
+    } catch (e) {
+      app.innerHTML = `<div class="alert"><b>Nepodařilo se načíst data</b>${esc(e.message)}</div>`;
+    }
+  }
+  window.addEventListener('hashchange', route);
+  route();
+})();
+</script>
+</body>
+</html>

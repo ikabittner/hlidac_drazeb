@@ -20,6 +20,7 @@ const HELP = `Hlídač dražeb
   backfill           jeden díl doplnění archivu ÚZSVM (FR9), pouštěj denně až do konce
   health             zkontroluje poslední běhy a pošle upozornění
   stats              přehled databáze
+  reextract          znovu vytěží údaje o autech z uložených popisů (po úpravě pravidel)
   prices <značka> [model] [--year R]   dosažené ceny z ukončených aukcí
   market <cena> <cena> ...             medián a dolní kvartil ručně zadaných inzerátů
   cap --q1 <Kč> --class A|B|C [--fees caraukce] [--cost název=Kč ...] [--margin Kč]
@@ -130,6 +131,14 @@ async function main() {
       });
     case 'stats':
       return stats();
+    case 'reextract':
+      return withDb(async (db, repo) => {
+        const ex = new RulesExtractor();
+        const rows = await db.all<{ id: number; title: string; description: string | null }>(
+          `SELECT i.id, i.title, i.description FROM item i JOIN vehicle v ON v.item_id = i.id WHERE i.is_bulk = 0`);
+        for (const r of rows) await repo.saveVehicle(r.id, await ex.extract({ title: r.title, text: r.description ?? '' }), ex.name);
+        console.log(`Přepočítáno ${rows.length} aut.`);
+      });
     case 'prices':
       if (!rest[0]) throw new Error('Zadej značku, např. prices skoda octavia --year 2015');
       return prices(rest[0], rest[1], values.year ? Number(values.year) : undefined);

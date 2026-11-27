@@ -26,7 +26,8 @@ export function normalizeSpace(s: string): string {
 export function redactContacts(s: string): string {
   return s
     .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[e-mail]')
-    .replace(/(?:\+420[\s ]?)?(?<![\d/])[2-9]\d{2}[\s ]?\d{3}[\s ]?\d{3}(?![\d/])/g, '[telefon]');
+    // číslo nesmí navazovat na písmeno nebo číslici (VIN končí devíti číslicemi)
+    .replace(/(?:\+420[\s\u00a0]?)?(?<![\p{L}\d/-])[2-9]\d{2}[\s\u00a0]?\d{3}[\s\u00a0]?\d{3}(?![\p{L}\d/])/gu, '[telefon]');
 }
 
 export function nowIso(): string {

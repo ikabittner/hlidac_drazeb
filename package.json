@@ -16,7 +16,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
     "cf:schema": "wrangler d1 execute hlidac-drazeb --remote --file src/db/schema.sql",
     "cf:deploy": "wrangler deploy",
-    "cf:build": "wrangler deploy --dry-run --outdir dist"
+    "cf:build": "wrangler deploy --dry-run --outdir dist",
+    "ui": "tsx scripts/ui-dev.ts"
   },
   "dependencies": {
     "cheerio": "^1.2.0",
