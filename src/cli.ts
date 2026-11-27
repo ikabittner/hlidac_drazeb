@@ -20,6 +20,7 @@ const HELP = `Hlídač dražeb
   backfill           jeden díl doplnění archivu ÚZSVM (FR9), pouštěj denně až do konce
   health             zkontroluje poslední běhy a pošle upozornění
   stats              přehled databáze
+  assess [--limit N] [--id ID]   posoudí běžící auta modelem (odhad ceny, stav, doporučení)
   reextract          znovu vytěží údaje o autech z uložených popisů (po úpravě pravidel)
   prices <značka> [model] [--year R]   dosažené ceny z ukončených aukcí
   market <cena> <cena> ...             medián a dolní kvartil ručně zadaných inzerátů
@@ -115,6 +116,8 @@ async function main() {
       fees: { type: 'string' },
       cost: { type: 'string', multiple: true },
       margin: { type: 'string' },
+      limit: { type: 'string' },
+      id: { type: 'string' },
     },
   });
   const [cmd, ...rest] = positionals;
@@ -131,6 +134,18 @@ async function main() {
       });
     case 'stats':
       return stats();
+    case 'assess':
+      return withDb(async (db) => {
+        const { ClaudeAssessor } = await import('./core/assess-claude.js');
+        const { assessItem, assessPending } = await import('./assess-run.js');
+        const a = new ClaudeAssessor();
+        if (values.id) {
+          const out = await assessItem(db, a, Number(values.id));
+          console.log(JSON.stringify(out, null, 2));
+        } else {
+          console.log(await assessPending(db, a, Number(values.limit ?? 5)));
+        }
+      });
     case 'reextract':
       return withDb(async (db, repo) => {
         const ex = new RulesExtractor();

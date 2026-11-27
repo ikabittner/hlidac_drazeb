@@ -53,6 +53,17 @@ Naplánování na vlastním počítači nebo serveru (varianta B), například c
 17 3 * * * cd /cesta/k/hlidac_drazeb && npm run cli -- collect >> data/collect.log 2>&1 && npm run cli -- backfill >> data/collect.log 2>&1
 ```
 
+## Posouzení aut modelem
+
+U běžících aut (ne hromadných) Claude odhadne tržní cenu, rozebere stav z popisu
+(každá závada s doslovnou citací a cenou opravy) a doporučí brát, zvážit, nebo nebrat
+s rizikovou třídou A/B/C. Jako podklad dostane i dosažené ceny podobných aut z archivu.
+Citace, které ve zdroji nejsou, kód zahodí. Odhad ceny je orientační, ne náhrada srovnání s inzercí.
+
+Zapíná se klíčem `ANTHROPIC_API_KEY` (secret ve Workeru, lokálně proměnná prostředí).
+Worker posoudí nejvýš `HD_ASSESS_PER_RUN` aut za běh (výchozí 15) a znovu jen po změně popisu
+nebo ceny. Ručně: tlačítko na detailu auta, nebo `npm run cli -- assess --limit 5`.
+
 ## Webová stránka
 
 Přehled sběru, seznam aut a detail auta (FR11). Přístup jen s heslem ze secretu `UI_PASSWORD`;
@@ -92,6 +103,8 @@ src/
     extract.ts     pravidlové vytěžení údajů o autě s větou ze zdroje (FR4, první vrstva)
     valuation.ts   riziková třída a strop příhozu (FR6)
     market.ts      medián a dolní kvartil inzerátů, parametry hledání (FR5)
+    assess.ts      posouzení modelem: schéma, prompt, kontrola citací
+    assess-claude.ts  volání Claude API
   sources/
     browser.ts     rozhraní prohlížeče a HTTP, společné pro Node i Cloudflare
     browser-node.ts  lokální Chromium přes Playwright

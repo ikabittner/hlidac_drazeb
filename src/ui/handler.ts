@@ -1,6 +1,7 @@
 import type { Db } from '../db/types.js';
 import { handleApi } from './api.js';
 import { handleLogin, isLoggedIn, logout } from './auth.js';
+import type { Assessor } from '../core/assess.js';
 
 const SECURITY_HEADERS: Record<string, string> = {
   // fotky se načítají přímo z webu zdroje, proto img-src https:
@@ -32,7 +33,7 @@ function withHeaders(r: Response): Response {
 }
 
 /** Webová stránka: přehled, seznam aut, detail (FR11). Přístup jen s heslem. */
-export async function handleUi(req: Request, opts: { db: () => Db; password: string | undefined; appHtml: string }): Promise<Response> {
+export async function handleUi(req: Request, opts: { db: () => Db; password: string | undefined; appHtml: string; assessor?: () => Assessor | null }): Promise<Response> {
   const url = new URL(req.url);
   if (!opts.password) return withHeaders(new Response('Stránka není nastavená: chybí heslo UI_PASSWORD.', { status: 503 }));
   if (url.pathname === '/login' && req.method === 'POST') return withHeaders(await handleLogin(req, opts.password));
@@ -46,7 +47,7 @@ export async function handleUi(req: Request, opts: { db: () => Db; password: str
       if (origin && origin !== url.origin) return withHeaders(Response.json({ error: 'cizí původ' }, { status: 403 }));
     }
     try {
-      return withHeaders(await handleApi(req, opts.db()));
+      return withHeaders(await handleApi(req, opts.db(), opts.assessor));
     } catch (e) {
       return withHeaders(Response.json({ error: (e as Error).message }, { status: 500 }));
     }

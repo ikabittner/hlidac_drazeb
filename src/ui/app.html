@@ -142,6 +142,10 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
   const USTATE = { sledovat: 'Sledovat', prohlidka: 'Prohlídka', drazit: 'Dražit', vynechat: 'Vynechat', koupeno: 'Koupeno' };
   const FIELDS = { make: 'Značka', model: 'Model', year: 'Rok', first_registration: 'První registrace', mileage_km: 'Nájezd', fuel: 'Palivo', transmission: 'Převodovka', engine: 'Motor', power_kw: 'Výkon', displacement_cm3: 'Objem', stk_until: 'STK', drivable: 'Pojízdné', keys: 'Klíče', documents: 'Doklady', vin: 'VIN', defects: 'Popsané vady' };
   const chip = (pair) => (pair ? `<span class="chip ${pair[1]}">${esc(pair[0])}</span>` : '');
+  const VERDICT = { brat: ['Brát', 'ok'], zvazit: ['Zvážit', 'warn'], nebrat: ['Nebrat', 'bad'] };
+  const SEV = { drobna: ['drobná', ''], stredni: ['střední', 'warn'], vazna: ['vážná', 'bad'] };
+  const CONF = { nizka: 'nízká', stredni: 'střední', vysoka: 'vysoká' };
+  const verdictChip = (r) => (r.verdict ? chip([`${VERDICT[r.verdict][0]}${r.market_mid ? ' · trh ~' + nf.format(Math.round(r.market_mid / 1000)) + ' tis.' : ''}`, VERDICT[r.verdict][1]]) : '');
   const fmtField = (k, v) => k === 'mileage_km' ? num(v, ' km') : k === 'power_kw' ? num(v, ' kW') : k === 'displacement_cm3' ? num(v, ' cm³') : esc(v);
 
   function carChips(r) {
@@ -188,7 +192,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
           <h2>Končí nejdřív</h2>
           ${o.upcoming.length ? `<div class="list">${o.upcoming.map((r) => `
             <a class="card" href="#/auto/${r.id}">
-              <div><div class="t">${esc(r.title)}</div><div>${carChips(r)}${r.user_state ? chip([USTATE[r.user_state], 'acc']) : ''}</div></div>
+              <div><div class="t">${esc(r.title)}</div><div>${verdictChip(r)}${carChips(r)}${r.user_state ? chip([USTATE[r.user_state], 'acc']) : ''}</div></div>
               <div class="r"><div class="price">${czk(r.min_bid)}</div><div class="small muted">${rel(r.end_at)}</div></div>
             </a>`).join('')}</div>` : '<div class="empty">Žádná běžící aukce.</div>'}
         </section>
@@ -247,7 +251,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
           const price = r.final_price != null ? czk(r.final_price) : czk(r.min_bid);
           const sub = ended ? (r.outcome ? chip(OUTCOME[r.outcome]) : '<span class="small muted">bez výsledku</span>') : `<span class="small muted">${rel(r.end_at)}</span>`;
           return `<a class="card" href="#/auto/${r.id}">
-            <div><div class="t">${esc(r.title)}</div><div>${chip(STATUS[r.status])}${carChips(r)}${r.user_state ? chip([USTATE[r.user_state], 'acc']) : ''}${r.district ? `<span class="chip">${esc(r.district)}</span>` : ''}</div></div>
+            <div><div class="t">${esc(r.title)}</div><div>${chip(STATUS[r.status])}${verdictChip(r)}${carChips(r)}${r.user_state ? chip([USTATE[r.user_state], 'acc']) : ''}${r.district ? `<span class="chip">${esc(r.district)}</span>` : ''}</div></div>
             <div class="r"><div class="price">${price}</div><div class="small muted">${r.final_price != null ? 'konečná cena' : 'nejnižší podání'}</div><div>${sub}</div></div>
           </a>`;
         }).join('') || '<div class="empty">Nic tu není.</div>'}</div>`;
@@ -260,6 +264,46 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
     let timer;
     document.getElementById('q').oninput = (e) => { clearTimeout(timer); timer = setTimeout(() => { listState.q = e.target.value; load(); }, 250); };
     await load();
+  }
+
+  // ---------- posouzení modelem ----------
+  function assessPanel(x) {
+    const a = x.assessment;
+    const active = x.item.status === 'vyhlasena' || x.item.status === 'probiha';
+    const btn = x.canAssess && !x.item.is_bulk ? `<button class="btn" id="assessBtn">${a ? 'Posoudit znovu' : 'Posoudit'}</button>` : '';
+    if (!a) {
+      if (!active && !btn) return '';
+      return `<section class="panel"><h2>Posouzení</h2><div class="row"><span class="muted small">${
+        x.item.is_bulk ? 'Hromadné položky se neposuzují.' : x.canAssess ? 'Auto zatím není posouzené.' : 'Posouzení modelem není zapnuté (chybí klíč ke Claude API).'
+      }</span>${btn}<span id="assessMsg" class="small muted"></span></div></section>`;
+    }
+    const cap = x.autoCap;
+    const repairs = a.condition.issues.reduce((s, i) => s + (i.repair_low_czk + i.repair_high_czk) / 2, 0);
+    return `<section class="panel">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h2 style="margin:0">Posouzení ${chip(VERDICT[a.risk.verdict])}${chip(['třída ' + a.risk.class, a.risk.class === 'A' ? 'ok' : a.risk.class === 'B' ? 'warn' : 'bad'])}</h2>
+        <div class="row">${btn}<span id="assessMsg" class="small muted"></span></div>
+      </div>
+      <div class="kv" style="margin-bottom:10px">
+        <div><div class="l">Tržní cena (odhad)</div><div class="v">${czk(a.market.low_czk)} – ${czk(a.market.high_czk)}</div><div class="small muted">typicky ${czk(a.market.mid_czk)}, jistota ${esc(CONF[a.market.confidence] || a.market.confidence)}</div></div>
+        <div><div class="l">Opravy podle popisu</div><div class="v">${czk(Math.round(repairs))}</div><div class="small muted">${a.condition.issues.length} závad</div></div>
+        <div><div class="l">Orientační strop</div><div class="v">${cap && cap.cap != null ? czk(cap.cap) : 'bez stropu'}</div><div class="small muted">z dolního odhadu ceny, ověř v inzerci</div></div>
+        <div><div class="l">Nejnižší podání</div><div class="v">${czk(x.item.min_bid)}</div></div>
+      </div>
+      <div class="small">${esc(a.risk.reasons.join(' · '))}</div>
+      <details style="margin-top:8px"><summary>Zdůvodnění ceny</summary><div class="quote">${esc(a.market.reasoning)}</div></details>
+      <h2 style="margin-top:14px">Stav</h2>
+      <div class="small" style="margin-bottom:6px">${esc(a.condition.summary)}</div>
+      ${a.condition.issues.length ? `<div class="scroll"><table class="small">
+        <tr><th>Závada</th><th>Závažnost</th><th class="num">Oprava</th></tr>
+        ${a.condition.issues.map((i) => `<tr><td>${esc(i.issue)}<div class="quote">${esc(i.quote)}</div></td><td>${chip(SEV[i.severity])}</td><td class="num">${czk(i.repair_low_czk)} – ${czk(i.repair_high_czk)}</td></tr>`).join('')}
+      </table></div>` : '<div class="muted small">Popis neuvádí žádné konkrétní závady.</div>'}
+      <div class="grid two" style="margin-top:10px">
+        <div><h2>Popis neříká</h2>${a.condition.unknowns.length ? `<ul class="small">${a.condition.unknowns.map((u) => `<li>${esc(u)}</li>`).join('')}</ul>` : '<div class="muted small">–</div>'}</div>
+        <div><h2>Při prohlídce zkontroluj</h2>${a.inspection_checklist.length ? `<ul class="small">${a.inspection_checklist.map((u) => `<li>${esc(u)}</li>`).join('')}</ul>` : '<div class="muted small">–</div>'}</div>
+      </div>
+      <div class="small muted">Posoudil ${esc(a.model)}, ${dt(a.created_at)}. Odhad ceny je orientační, z modelu a archivu aukcí, ne z aktuální inzerce. U každé závady je doslovná citace z popisu${a.dropped_issues ? `; ${a.dropped_issues} závad bez doložené citace bylo zahozeno` : ''}.</div>
+    </section>`;
   }
 
   // ---------- detail ----------
@@ -286,6 +330,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
           <div><div class="l">Příhozů</div><div class="v">${num(res.bids)}</div></div>
           <div><div class="l">Účastníků</div><div class="v">${num(res.participants)}</div></div>
         </div>${res.note ? `<div class="quote">${esc(res.note)}</div>` : ''}</div>` : ''}
+      ${assessPanel(x)}
       <div class="panel"><div class="kv">
         <div><div class="l">Nejnižší podání</div><div class="v">${czk(it.min_bid)}</div></div>
         <div><div class="l">Odhadní cena</div><div class="v">${czk(it.estimate)}</div></div>
@@ -360,7 +405,14 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
         ${x.bids.map((b) => `<tr><td class="small muted">${esc(b.participant)}</td><td class="num">${czk(b.amount)}</td><td>${dt(b.at)}</td></tr>`).join('')}
       </table></details></section>` : ''}`;
 
-    document.getElementById('risk').value = x.risk.riskClass;
+    document.getElementById('risk').value = x.assessment ? x.assessment.risk.class : x.risk.riskClass;
+    const ab = document.getElementById('assessBtn');
+    if (ab) ab.onclick = async () => {
+      ab.disabled = true;
+      document.getElementById('assessMsg').textContent = 'Posuzuji, trvá to do minuty…';
+      try { await post(`/items/${id}/assess`, {}); await viewDetail(id); }
+      catch (e) { document.getElementById('assessMsg').textContent = e.message; ab.disabled = false; }
+    };
     let state = it.user_state;
     document.getElementById('states').onclick = (e) => {
       const k = e.target.dataset.k; if (!k) return;

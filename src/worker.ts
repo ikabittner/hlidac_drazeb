@@ -5,8 +5,9 @@
  * 15 minut, proto se práce dělí:
  *   1. jednou denně projde seznamy ÚZSVM (FR1, FR8),
  *   2. ve zbylém čase stahuje detaily aut, které na ně čekají,
- *   3. pak pokračuje v doplňování archivu (FR9),
- *   4. nakonec zkontroluje zdraví sběru (FR10).
+ *   3. posoudí běžící auta modelem (odhad ceny, stav, doporučení), je-li klíč,
+ *   4. pak pokračuje v doplňování archivu (FR9),
+ *   5. nakonec zkontroluje zdraví sběru (FR10).
  */
 import { launch } from '@cloudflare/playwright';
 import { d1Db } from './db/d1.js';
@@ -18,6 +19,8 @@ import { checkHealth, sendWebhookAlert } from './monitor.js';
 import type { FileStore } from './files.js';
 import { handleUi } from './ui/handler.js';
 import appHtml from './ui/app.html';
+import { ClaudeAssessor } from './core/assess-claude.js';
+import { assessPending } from './assess-run.js';
 
 export interface Env {
   DB: D1Database;
@@ -27,6 +30,8 @@ export interface Env {
   RUN_KEY?: string;
   /** Heslo do webové stránky (wrangler secret). */
   UI_PASSWORD?: string;
+  /** Klíč ke Claude API pro posouzení aut (secret, volitelný). */
+  ANTHROPIC_API_KEY?: string;
   HD_ALERT_WEBHOOK?: string;
   [k: string]: unknown;
 }
@@ -96,7 +101,12 @@ export async function runCycle(env: Env, budgetMs = BUDGET_MS): Promise<Record<s
       await finish(runId, s, true);
       summary.details = s;
     }
-    // 3. archiv
+    // 3. posouzení běžících aut modelem (jen když je nastavený klíč)
+    if (env.ANTHROPIC_API_KEY && Date.now() < deps.deadline!) {
+      const limit = Number((env.HD_ASSESS_PER_RUN as string) ?? 15);
+      summary.assess = await assessPending(db, new ClaudeAssessor(env.ANTHROPIC_API_KEY), limit, deps.deadline);
+    }
+    // 4. archiv
     if (Date.now() < deps.deadline!) {
       const runId = await repo.startRun(UZSVM, 'backfill');
       const s = await runBackfill(deps);
@@ -106,7 +116,7 @@ export async function runCycle(env: Env, budgetMs = BUDGET_MS): Promise<Record<s
   } finally {
     await browser.close().catch(() => {});
   }
-  // 4. zdraví sběru
+  // 5. zdraví sběru
   const alerts = await checkHealth(db, [UZSVM]);
   for (const a of alerts) await sendWebhookAlert(a, env.HD_ALERT_WEBHOOK);
   summary.alerts = alerts.map((a) => a.subject);
@@ -148,6 +158,9 @@ export default {
       return new Response('Nenalezeno', { status: 404 });
     }
     // webová stránka pro člověka
-    return handleUi(request, { db: () => d1Db(env.DB as never), password: env.UI_PASSWORD, appHtml });
+    return handleUi(request, {
+      db: () => d1Db(env.DB as never), password: env.UI_PASSWORD, appHtml,
+      assessor: () => (env.ANTHROPIC_API_KEY ? new ClaudeAssessor(env.ANTHROPIC_API_KEY) : null),
+    });
   },
 } satisfies ExportedHandler<Env>;

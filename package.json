@@ -20,6 +20,7 @@
     "ui": "tsx scripts/ui-dev.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "cheerio": "^1.2.0",
     "playwright": "^1.63.0"
   },

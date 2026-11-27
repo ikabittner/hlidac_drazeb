@@ -179,3 +179,21 @@ CREATE TABLE IF NOT EXISTS backfill_state (
 INSERT OR IGNORE INTO source (id, name, sale_type, buyer_fees) VALUES
   ('uzsvm', 'ÚZSVM – Nabídka majetku', 'aukce', '{}'),
   ('portaldrazeb', 'Portál dražeb', 'exekucni_drazba', '{}');
+
+-- Posouzení jazykovým modelem: odhad tržní ceny, rozbor stavu, doporučení.
+CREATE TABLE IF NOT EXISTS assessment (
+  id              INTEGER PRIMARY KEY,
+  item_id         INTEGER NOT NULL REFERENCES item(id),
+  created_at      TEXT NOT NULL,
+  model           TEXT NOT NULL,
+  input_hash      TEXT NOT NULL,              -- změna popisu nebo ceny vyvolá nové posouzení
+  verdict         TEXT NOT NULL,              -- 'brat', 'zvazit', 'nebrat'
+  risk_class      TEXT NOT NULL,
+  market_low      INTEGER,
+  market_mid      INTEGER,
+  market_high     INTEGER,
+  repair_estimate INTEGER,
+  result          TEXT NOT NULL,              -- JSON celé posouzení
+  usage           TEXT                        -- JSON spotřeba tokenů
+);
+CREATE INDEX IF NOT EXISTS assessment_item ON assessment(item_id, id);
